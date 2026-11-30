@@ -39,6 +39,8 @@ interface PropsMiniMes {
    * clickeables: un turno viejo pudo quedar en un día que hoy está cerrado.
    */
   esDiaDeAtencion?: (fechaISO: string) => boolean;
+  /** «Feriado (Navidad)» si la fecha está marcada; si no, null. */
+  rotuloNoLaborable?: (fechaISO: string) => string | null;
 }
 
 /**
@@ -62,6 +64,7 @@ export function MiniMes({
   hoyISO,
   onSeleccionar,
   esDiaDeAtencion,
+  rotuloNoLaborable,
 }: PropsMiniMes) {
   const anio = referencia.getUTCFullYear();
   const mes = referencia.getUTCMonth();
@@ -122,6 +125,13 @@ export function MiniMes({
           const enRango = diasVisibles.has(fechaISO);
           const esHoy = fechaISO === hoyISO;
           const cerrado = esDiaDeAtencion ? !esDiaDeAtencion(fechaISO) : false;
+          const rotulo = rotuloNoLaborable?.(fechaISO) ?? null;
+          const detalle =
+            cantidad > 0
+              ? `${cantidad} ${cantidad === 1 ? "turno" : "turnos"}`
+              : cerrado
+                ? "No se atiende"
+                : "Sin turnos";
 
           return (
             <button
@@ -129,19 +139,20 @@ export function MiniMes({
               type="button"
               onClick={() => onSeleccionar(fechaISO)}
               aria-current={esAncla ? "date" : undefined}
-              title={
-                cantidad > 0
-                  ? `${cantidad} ${cantidad === 1 ? "turno" : "turnos"}`
-                  : cerrado
-                    ? "No se atiende"
-                    : "Sin turnos"
-              }
+              title={rotulo ? `${rotulo} · ${detalle}` : detalle}
               className={cn(
                 "relative mx-auto flex h-7 w-7 flex-col items-center justify-center rounded-full text-xs tabular-nums transition-colors",
                 enRango && !esAncla && "bg-accent",
                 esAncla && "bg-primary font-semibold text-primary-foreground",
                 !esAncla && esHoy && "font-bold text-primary",
-                !esAncla && !esHoy && cerrado && "text-muted-foreground/50",
+                !esAncla &&
+                  !esHoy &&
+                  cerrado &&
+                  !rotulo &&
+                  "text-muted-foreground/50",
+                !esAncla &&
+                  rotulo &&
+                  "text-rose-600 line-through dark:text-rose-400",
                 !esAncla && "hover:bg-secondary",
               )}
             >

@@ -42,7 +42,7 @@ módulo va en `/docs`, y desde acá se lo enlaza:
 | `docs/DASHBOARD.md`          | Qué muestra la pantalla de inicio y por qué           |
 | `docs/ESTADISTICAS.md`       | El período hacia atrás y los cobros de la semana y a futuro |
 | `docs/PORTAL-PACIENTE.md`    | Las pantallas del paciente y por qué están así       |
-| `docs/AGENDA.md`             | Días y horarios de atención; dónde vive la regla      |
+| `docs/AGENDA.md`             | Días y horarios de atención, feriados y días no laborables; dónde vive la regla |
 | `docs/ESTABLECIMIENTOS.md`   | Varias sedes: qué es del lugar y qué del profesional  |
 | `docs/CALENDARIO-TURNOS.md`  | El calendario (grilla semanal) y la lista por día con acciones en lote |
 | `docs/RECORDATORIOS.md`      | Los tres medios de aviso y su política única          |
@@ -343,6 +343,13 @@ turnos solapados, y **un turno tiene que caer dentro de la agenda declarada del
 consultorio**: la regla vive en `dominio/servicios/agendaConsultorio.ts` y la
 comparten `AgendarTurno` y `ReprogramarTurno` (mientras estuvo solo en el alta,
 reprogramar era la puerta de atrás para dejar un turno un domingo).
+
+Los **feriados y días no laborables** (`DiaNoLaborable`, migración 101) son
+FECHAS que le ganan a los días de la semana de la agenda: un período inclusivo,
+de todos los consultorios (`establecimientoId` null) o de uno. Se etiquetan como
+no laborable, feriado o vacaciones (migración 102), que es lo que se lee: los
+tres cierran igual. Se marcan desde el calendario y **no tocan los turnos ya
+dados**: la pantalla dice cuántos hay.
 
 El horario se mira por el FIN del turno, no por el inicio. El día de la semana se
 lee SIEMPRE en UTC (`getUTCDay()`): `Turno.fecha` es un `DATE` que llega como
@@ -896,6 +903,10 @@ a mano en los routers: vive en `@/dominio/servicios/politicaAcceso`
   plantilla guardada que Meta rechazó muestra un texto que el paciente no recibe
 - Nunca validar la agenda del consultorio en un solo caso de uso: agendar y
   reprogramar comparten `verificarDentroDeLaAgenda`
+- Nunca decidir en pantalla si una FECHA se atiende con la sede pelada: no sabe
+  de feriados. Va `useSedesConCierres` (`AgendaConCierres`). Y nunca cancelar
+  turnos como efecto de marcar un día no laborable: cancelar le avisa al
+  paciente, y lo decide el profesional turno por turno
 - Nunca leer el día de la semana de un turno con `getDay()`: va `getUTCDay()`
 - Nunca agregar un campo al plan tocando solo el `update` del repositorio: hay que
   escribirlo también en el `create`. La modalidad se perdió así, y no falló nada:

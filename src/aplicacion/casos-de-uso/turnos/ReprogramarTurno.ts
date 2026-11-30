@@ -1,5 +1,6 @@
 import type { ITurnoRepositorio } from "@/dominio/repositorios/ITurnoRepositorio";
 import type { IEstablecimientoRepositorio } from "@/dominio/repositorios/IEstablecimientoRepositorio";
+import type { IDiaNoLaborableRepositorio } from "@/dominio/repositorios/IDiaNoLaborableRepositorio";
 import { verificarDentroDeLaAgenda } from "@/dominio/servicios/agendaConsultorio";
 import type { Turno } from "@/dominio/entidades/Turno";
 import { ErrorTurnoNoEncontrado } from "@/dominio/errores/ErrorTurnoNoEncontrado";
@@ -36,6 +37,7 @@ export class ReprogramarTurno {
   constructor(
     private readonly turnos: ITurnoRepositorio,
     private readonly establecimientos: IEstablecimientoRepositorio,
+    private readonly diasNoLaborables: IDiaNoLaborableRepositorio,
   ) {}
 
   async ejecutar(datos: DatosReprogramarTurno): Promise<Turno> {
@@ -68,11 +70,15 @@ export class ReprogramarTurno {
       );
     }
 
-    verificarDentroDeLaAgenda(establecimiento, {
-      fecha: turno.fecha,
-      hora: turno.hora,
-      duracionMinutos: turno.duracionMinutos,
-    });
+    verificarDentroDeLaAgenda(
+      establecimiento,
+      {
+        fecha: turno.fecha,
+        hora: turno.hora,
+        duracionMinutos: turno.duracionMinutos,
+      },
+      await this.diasNoLaborables.listarQueCubren(turno.fecha),
+    );
 
     // Solapamiento con otros turnos de la fecha (excluye el propio y cancelados).
     const delDia = await this.turnos.obtenerEnFecha(turno.fecha);

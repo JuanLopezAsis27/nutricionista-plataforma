@@ -344,3 +344,30 @@ estuviera cancelado). La confirmación lo advierte con el monto
 Borrar y volver a ocupar el horario siguen siendo dos caminos aparte: el
 cancelado ofrece **«Agendar otro turno a las HH:mm»** mientras su horario no
 empezó (`horarioReocupable`, ver arriba) y el borrado en cualquier momento.
+
+## Feriados y días no laborables
+
+La regla y sus decisiones están en [AGENDA.md](AGENDA.md); acá, cómo se marcan
+y cómo se ven.
+
+- **Se marcan desde el calendario**: con el botón «Días no laborables» o
+  clickeando el **encabezado de un día** de la grilla, que abre el mismo diálogo
+  (`DiasNoLaborables`) con esa fecha puesta y, si ya está marcada, con su fila
+  resaltada para quitarla. Es un solo diálogo para las dos cosas.
+- **Se etiquetan** al marcarlos como no laborable, feriado o vacaciones, con un
+  motivo opcional. El diálogo muestra la etiqueta en cada fila.
+- **Se ven** en la grilla (encabezado con el rótulo, «Feriado (Navidad)», y
+  columna teñida), en el mini mes de las dos vistas (número tachado, rótulo al
+  pasar el mouse) y en el encabezado de la lista. Una fecha con varias marcas
+  lee todas («Vacaciones · Feriado (Año Nuevo)»); el «No laborable» a secas no
+  le agrega nada a otra (`conCierres`). Un día
+  no laborable no ofrece huecos, ni «Agendar otro turno a las…» en un cancelado
+  (`atiendeLaSede`, que mira la sede DEL TURNO y no la unión).
+- **Los turnos que ya estaban se siguen dibujando**: marcar el día no los
+  cancela. El diálogo cuenta los PENDIENTE y CONFIRMADO que caen adentro
+  (`turnosDelPeriodo`), sobre los turnos SIN los filtros de la pantalla: uno de
+  otra sede también queda adentro.
+- **Con varias sedes** la unión (`agendaUnificada`) cierra el día solo si no
+  atiende NINGUNA. El cierre de una sede no cierra el día si ese día atiende la
+  otra, y sí lo cierra si era la única de ese día de la semana. Cuando el cierre
+  es parcial el encabezado nombra la sede («Centro: Obra», `rotuloDeCierre`).

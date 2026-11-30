@@ -26,6 +26,7 @@ import {
 } from "./modulos/accesoPortal";
 import { crearServicioTurno } from "./modulos/turnos";
 import { crearServicioEstablecimiento } from "./modulos/establecimientos";
+import { crearServicioDiasNoLaborables } from "./modulos/diasNoLaborables";
 import { crearServicioWhatsapp } from "./modulos/whatsapp";
 import { crearServicioRecordatorios } from "./modulos/recordatorios";
 import { crearServicioArchivo } from "./modulos/archivos";
@@ -212,11 +213,19 @@ export const servicioEstablecimiento = perezoso(() =>
   }),
 );
 
+export const servicioDiasNoLaborables = perezoso(() =>
+  crearServicioDiasNoLaborables({
+    diasNoLaborables: nucleo.repositorioDiaNoLaborable(),
+    establecimientos: nucleo.repositorioEstablecimiento(),
+  }),
+);
+
 export const servicioTurno = perezoso(() =>
   crearServicioTurno({
     turnos: nucleo.repositorioTurno(),
     pacientes: nucleo.repositorioPaciente(),
     establecimientos: nucleo.repositorioEstablecimiento(),
+    diasNoLaborables: nucleo.repositorioDiaNoLaborable(),
     sincronizador: nucleo.sincronizadorCalendario(),
     usuarios: nucleo.repositorioUsuario(),
     servicioEmail: nucleo.servicioEmail(),

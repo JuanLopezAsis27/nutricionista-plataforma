@@ -62,6 +62,7 @@ import { PrismaRepositorioEstadisticas } from "@/infraestructura/repositorios/Pr
 import { PrismaRepositorioMensajeria } from "@/infraestructura/repositorios/PrismaRepositorioMensajeria";
 import { PrismaRepositorioHistorialIA } from "@/infraestructura/repositorios/PrismaRepositorioHistorialIA";
 import { PrismaRepositorioEstablecimiento } from "@/infraestructura/repositorios/PrismaRepositorioEstablecimiento";
+import { PrismaRepositorioDiaNoLaborable } from "@/infraestructura/repositorios/PrismaRepositorioDiaNoLaborable";
 import { PrismaRepositorioConfiguracion } from "@/infraestructura/repositorios/PrismaRepositorioConfiguracion";
 import { PrismaRepositorioNutricionista } from "@/infraestructura/repositorios/PrismaRepositorioNutricionista";
 import { PrismaRepositorioRecordatorioWhatsapp } from "@/infraestructura/repositorios/PrismaRepositorioRecordatorioWhatsapp";
@@ -317,6 +318,9 @@ export const repositorioConfiguracion = perezoso(
 );
 export const repositorioEstablecimiento = perezoso(
   () => new PrismaRepositorioEstablecimiento(prisma()),
+);
+export const repositorioDiaNoLaborable = perezoso(
+  () => new PrismaRepositorioDiaNoLaborable(prisma()),
 );
 /**
  * Registro de inquilinos: la fila que ahora referencian por FK las 45 tablas

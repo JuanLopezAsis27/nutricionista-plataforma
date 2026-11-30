@@ -1,6 +1,7 @@
 import type { ITurnoRepositorio } from "@/dominio/repositorios/ITurnoRepositorio";
 import type { IPacienteRepositorio } from "@/dominio/repositorios/IPacienteRepositorio";
 import type { IEstablecimientoRepositorio } from "@/dominio/repositorios/IEstablecimientoRepositorio";
+import type { IDiaNoLaborableRepositorio } from "@/dominio/repositorios/IDiaNoLaborableRepositorio";
 import { verificarDentroDeLaAgenda } from "@/dominio/servicios/agendaConsultorio";
 import { Turno, type DatosNuevoTurno } from "@/dominio/entidades/Turno";
 import type { Establecimiento } from "@/dominio/entidades/Establecimiento";
@@ -27,9 +28,9 @@ export type DatosAgendarTurno = Omit<DatosNuevoTurno, "establecimientoId"> & {
  *
  * Responsabilidad única: verificar que el paciente exista, resolver en qué
  * establecimiento se atiende, verificar que el turno caiga dentro de la agenda
- * declarada del consultorio (días y horario de atención), comprobar que no se
- * solape con otro de la misma fecha (regla de no conflicto) y persistirlo con
- * estado PENDIENTE.
+ * declarada del consultorio (días y horario de atención, y que no sea un día
+ * no laborable), comprobar que no se solape con otro de la misma fecha (regla
+ * de no conflicto) y persistirlo con estado PENDIENTE.
  *
  * El solapamiento se decide con la regla de negocio de la entidad
  * (Turno.seSolapaCon), no con lógica en infraestructura: el repositorio solo
@@ -42,6 +43,7 @@ export class AgendarTurno {
     private readonly turnos: ITurnoRepositorio,
     private readonly pacientes: IPacienteRepositorio,
     private readonly establecimientos: IEstablecimientoRepositorio,
+    private readonly diasNoLaborables: IDiaNoLaborableRepositorio,
   ) {}
 
   async ejecutar(datos: DatosAgendarTurno): Promise<Turno> {
@@ -64,12 +66,16 @@ export class AgendarTurno {
       crypto.randomUUID(),
     );
 
-    // 4. La agenda DE ESA SEDE: día de atención y horario declarados.
-    verificarDentroDeLaAgenda(establecimiento, {
-      fecha: nuevo.fecha,
-      hora: nuevo.hora,
-      duracionMinutos: nuevo.duracionMinutos,
-    });
+    // 4. La agenda DE ESA SEDE: día de atención, feriados y horario.
+    verificarDentroDeLaAgenda(
+      establecimiento,
+      {
+        fecha: nuevo.fecha,
+        hora: nuevo.hora,
+        duracionMinutos: nuevo.duracionMinutos,
+      },
+      await this.diasNoLaborables.listarQueCubren(nuevo.fecha),
+    );
 
     // 5. Regla de no solapamiento (ignorando los turnos cancelados).
     const delDia = await this.turnos.obtenerEnFecha(nuevo.fecha);

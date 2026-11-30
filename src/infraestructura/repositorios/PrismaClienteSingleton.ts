@@ -70,6 +70,7 @@ export const MODELOS_INQUILINO = new Set<string>([
   "AnalisisComida",
   "ConfiguracionConsultorio",
   "Establecimiento",
+  "DiaNoLaborable",
   "AxiomaNutricional",
   "SincronizacionTurno",
   "MetricaDispositivo",

@@ -49,6 +49,8 @@ import type { IHistorialIARepositorio } from "@/dominio/repositorios/IHistorialI
 import type { IConfiguracionRepositorio } from "@/dominio/repositorios/IConfiguracionRepositorio";
 import type { IEstablecimientoRepositorio } from "@/dominio/repositorios/IEstablecimientoRepositorio";
 import { Establecimiento } from "@/dominio/entidades/Establecimiento";
+import type { IDiaNoLaborableRepositorio } from "@/dominio/repositorios/IDiaNoLaborableRepositorio";
+import type { DiaNoLaborable } from "@/dominio/entidades/DiaNoLaborable";
 import type { IPlantillaWhatsappRepositorio } from "@/dominio/repositorios/IPlantillaWhatsappRepositorio";
 import type { IPlantillaEmailRecordatorioRepositorio } from "@/dominio/repositorios/IPlantillaEmailRecordatorioRepositorio";
 import type { IConfiguracionRecordatoriosRepositorio } from "@/dominio/repositorios/IConfiguracionRecordatoriosRepositorio";
@@ -831,6 +833,20 @@ export function mockEstablecimientoRepositorio(
     fijarPrincipal: vi.fn(async () => {}),
     existeNombre: vi.fn(async () => false),
     tieneTurnos: vi.fn(async () => false),
+    ...parcial,
+  };
+}
+
+/** Sin días no laborables: un caso de uso que no habla de feriados no los ve. */
+export function mockDiaNoLaborableRepositorio(
+  parcial: Partial<IDiaNoLaborableRepositorio> = {},
+): IDiaNoLaborableRepositorio {
+  return {
+    obtenerPorId: vi.fn(async () => null),
+    listar: vi.fn(async () => []),
+    listarQueCubren: vi.fn(async () => []),
+    crear: vi.fn(async (d: DiaNoLaborable) => d),
+    eliminar: vi.fn(async () => {}),
     ...parcial,
   };
 }

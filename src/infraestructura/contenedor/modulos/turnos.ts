@@ -1,6 +1,7 @@
 import type { ITurnoRepositorio } from "@/dominio/repositorios/ITurnoRepositorio";
 import type { IPacienteRepositorio } from "@/dominio/repositorios/IPacienteRepositorio";
 import type { IEstablecimientoRepositorio } from "@/dominio/repositorios/IEstablecimientoRepositorio";
+import type { IDiaNoLaborableRepositorio } from "@/dominio/repositorios/IDiaNoLaborableRepositorio";
 import type { IUsuarioRepositorio } from "@/dominio/repositorios/IUsuarioRepositorio";
 import type { ISincronizadorCalendario } from "@/dominio/servicios/ISincronizadorCalendario";
 import type { IServicioEmail } from "@/dominio/servicios/IServicioEmail";
@@ -27,6 +28,7 @@ export function crearServicioTurno(deps: {
   turnos: ITurnoRepositorio;
   pacientes: IPacienteRepositorio;
   establecimientos: IEstablecimientoRepositorio;
+  diasNoLaborables: IDiaNoLaborableRepositorio;
   sincronizador: ISincronizadorCalendario;
   usuarios: IUsuarioRepositorio;
   servicioEmail: IServicioEmail;
@@ -41,12 +43,21 @@ export function crearServicioTurno(deps: {
   const registrarCobroTurno = new RegistrarCobroTurno(deps.turnos);
 
   return new ServicioTurno(
-    new AgendarTurno(deps.turnos, deps.pacientes, deps.establecimientos),
+    new AgendarTurno(
+      deps.turnos,
+      deps.pacientes,
+      deps.establecimientos,
+      deps.diasNoLaborables,
+    ),
     new ObtenerTurnos(deps.turnos),
     new ObtenerTurnosPorPaciente(deps.turnos, deps.pacientes),
     actualizarEstadoTurno,
     new CancelarTurno(deps.turnos, actualizarEstadoTurno),
-    new ReprogramarTurno(deps.turnos, deps.establecimientos),
+    new ReprogramarTurno(
+      deps.turnos,
+      deps.establecimientos,
+      deps.diasNoLaborables,
+    ),
     registrarCobroTurno,
     new EliminarTurno(deps.turnos, deps.sincronizador),
     new ConfirmarAsistenciaTurno(

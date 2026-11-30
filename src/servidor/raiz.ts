@@ -21,6 +21,7 @@ import { routerPerfil } from "./routers/perfil";
 import { routerNotificaciones } from "./routers/notificaciones";
 import { routerConfiguracion } from "./routers/configuracion";
 import { routerEstablecimientos } from "./routers/establecimientos";
+import { routerDiasNoLaborables } from "./routers/diasNoLaborables";
 import { routerAxiomas } from "./routers/axiomas";
 import { routerTracking } from "./routers/tracking";
 import { routerMetricas } from "./routers/metricas";
@@ -63,6 +64,7 @@ export const routerApp = crearRouter({
   notificaciones: routerNotificaciones,
   configuracion: routerConfiguracion,
   establecimientos: routerEstablecimientos,
+  diasNoLaborables: routerDiasNoLaborables,
   axiomas: routerAxiomas,
   tracking: routerTracking,
   metricas: routerMetricas,
