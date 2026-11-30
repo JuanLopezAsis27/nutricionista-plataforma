@@ -111,6 +111,7 @@
   "overrides": {
     "@auth/core": "^0.41.3",
     "nodemailer": "$nodemailer",
-    "deepmerge-ts": "^8.0.0"
+    "deepmerge-ts": "^8.0.0",
+    "effect": "^3.22.5"
   }
 }
