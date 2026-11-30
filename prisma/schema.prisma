@@ -402,6 +402,7 @@ model Nutricionista {
   axiomasNutricionales        AxiomaNutricional[]
   planesSemanales             PlanSemanal[]
   establecimientos            Establecimiento[]
+  diasNoLaborables            DiaNoLaborable[]
   invitacionesPortal          InvitacionPortal[]
 
   // Hijas del agregado: heredan el inquilino de su padre, pero lo llevan
@@ -486,11 +487,46 @@ model Establecimiento {
 
   turnos              Turno[]
   pacientesHabituales Paciente[]
-  nutricionista       Nutricionista @relation(fields: [nutricionistaId], references: [id], onDelete: Restrict)
+  diasNoLaborables    DiaNoLaborable[]
+  nutricionista       Nutricionista    @relation(fields: [nutricionistaId], references: [id], onDelete: Restrict)
 
   @@unique([nutricionistaId, id])
   @@index([nutricionistaId])
   @@map("establecimientos")
+}
+
+/// Con qué se etiqueta un día no laborable (migración 102). Los tres cierran
+/// la agenda igual.
+enum TipoDiaNoLaborable {
+  NO_LABORABLE
+  FERIADO
+  VACACIONES
+}
+
+/// Feriado, vacaciones o día suelto en que NO se atiende aunque la agenda de
+/// la sede diga que ese día de la semana sí (migración 101).
+///
+/// Es un período inclusivo, no una fila por día: unas vacaciones se cargan y
+/// se sacan de una vez. Cargarlo no toca los turnos que ya estaban dados.
+model DiaNoLaborable {
+  id                String             @id @default(uuid(4))
+  nutricionistaId   String
+  tipo              TipoDiaNoLaborable
+  /// Null = todos los consultorios (lo normal en un feriado).
+  establecimientoId String?
+  desde             DateTime           @db.Date
+  hasta             DateTime           @db.Date
+  motivo            String?
+  creadoEn          DateTime           @default(now())
+
+  nutricionista   Nutricionista    @relation(fields: [nutricionistaId], references: [id], onDelete: Restrict)
+  establecimiento Establecimiento? @relation(fields: [establecimientoId], references: [id], onDelete: Cascade)
+
+  // En la base es NULLS NOT DISTINCT: Prisma no lo sabe expresar, y sin eso
+  // el mismo feriado «para todos» se podría cargar dos veces.
+  @@unique([nutricionistaId, establecimientoId, desde, hasta], map: "dias_no_laborables_periodo_uk")
+  @@index([nutricionistaId, hasta])
+  @@map("dias_no_laborables")
 }
 
 /// Persona atendida por el nutricionista.

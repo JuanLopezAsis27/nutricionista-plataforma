@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { AgendarTurno } from "./AgendarTurno";
 import { Turno, type DatosNuevoTurno } from "@/dominio/entidades/Turno";
 import { ErrorPacienteNoEncontrado } from "@/dominio/errores/ErrorPacienteNoEncontrado";
+import { DiaNoLaborable } from "@/dominio/entidades/DiaNoLaborable";
 import { ErrorTurnoConflicto } from "@/dominio/errores/ErrorTurnoConflicto";
 import { ErrorTurnoFueraDeAtencion } from "@/dominio/errores/ErrorTurnoFueraDeAtencion";
 import { ErrorEstablecimientoNoEncontrado } from "@/dominio/errores/ErrorEstablecimientoNoEncontrado";
@@ -10,6 +11,7 @@ import {
   mockTurnoRepositorio,
   mockPacienteRepositorio,
   mockEstablecimientoRepositorio,
+  mockDiaNoLaborableRepositorio,
   establecimientoEjemplo,
   pacienteEjemplo,
   turnoEjemplo,
@@ -47,6 +49,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const turno = await casoUso.ejecutar(datos);
@@ -63,6 +66,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).rejects.toBeInstanceOf(
@@ -86,6 +90,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).rejects.toBeInstanceOf(
@@ -110,6 +115,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const turno = await casoUso.ejecutar(datos);
@@ -128,6 +134,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       sedeConAgenda({ diasAtencion: [1] }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).rejects.toBeInstanceOf(
@@ -148,6 +155,7 @@ describe("AgendarTurno", () => {
         atencionHoraDesde: "09:00",
         atencionHoraHasta: "10:15",
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     // Arranca dentro del horario, pero los 30 min lo dejan 15 después del cierre.
@@ -169,6 +177,7 @@ describe("AgendarTurno", () => {
         atencionHoraDesde: "09:00",
         atencionHoraHasta: "10:30",
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).resolves.toBeInstanceOf(Turno);
@@ -185,6 +194,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const { establecimientoId: _omitido, ...sinSede } = datos;
@@ -210,6 +220,7 @@ describe("AgendarTurno", () => {
         obtenerPrincipal: vi.fn(async () => null),
         listar: vi.fn(async () => [otra]),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const { establecimientoId: _omitido, ...sinSede } = datos;
@@ -230,6 +241,7 @@ describe("AgendarTurno", () => {
         obtenerPrincipal: vi.fn(async () => null),
         listar: vi.fn(async () => []),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const { establecimientoId: _omitido, ...sinSede } = datos;
@@ -248,6 +260,7 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -268,6 +281,7 @@ describe("AgendarTurno", () => {
       mockEstablecimientoRepositorio({
         obtenerPorId: vi.fn(async () => cerrada),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).rejects.toBeInstanceOf(
@@ -290,11 +304,65 @@ describe("AgendarTurno", () => {
       turnos,
       pacientes,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(casoUso.ejecutar(datos)).rejects.toBeInstanceOf(
       ErrorTurnoConflicto,
     );
     expect(turnos.crear).not.toHaveBeenCalled();
+  });
+
+  // --- Feriados y días no laborables ----------------------------------------
+
+  it("rechaza un día no laborable aunque la sede atienda ese día", async () => {
+    const turnos = mockTurnoRepositorio();
+    const dias = mockDiaNoLaborableRepositorio({
+      listarQueCubren: vi.fn(async () => [
+        DiaNoLaborable.crear({
+          tipo: "FERIADO",
+          desde: datos.fecha,
+          motivo: "Navidad",
+        }),
+      ]),
+    });
+    const casoUso = new AgendarTurno(
+      turnos,
+      mockPacienteRepositorio({
+        obtenerPorId: vi.fn(async () => pacienteEjemplo()),
+      }),
+      mockEstablecimientoRepositorio(),
+      dias,
+    );
+
+    const intento = casoUso.ejecutar(datos);
+
+    await expect(intento).rejects.toBeInstanceOf(ErrorTurnoFueraDeAtencion);
+    // El mensaje tiene que decir qué día es y por qué, no solo que no se puede.
+    await expect(intento).rejects.toThrow(/01\/07\/2026.*Feriado \(Navidad\)/);
+    expect(dias.listarQueCubren).toHaveBeenCalledWith(datos.fecha);
+    expect(turnos.crear).not.toHaveBeenCalled();
+  });
+
+  it("el cierre de OTRA sede no impide agendar en esta", async () => {
+    const turnos = mockTurnoRepositorio();
+    const casoUso = new AgendarTurno(
+      turnos,
+      mockPacienteRepositorio({
+        obtenerPorId: vi.fn(async () => pacienteEjemplo()),
+      }),
+      mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio({
+        listarQueCubren: vi.fn(async () => [
+          DiaNoLaborable.crear({
+            tipo: "FERIADO",
+            desde: datos.fecha,
+            establecimientoId: "otra-sede",
+          }),
+        ]),
+      }),
+    );
+
+    await expect(casoUso.ejecutar(datos)).resolves.toBeInstanceOf(Turno);
   });
 });

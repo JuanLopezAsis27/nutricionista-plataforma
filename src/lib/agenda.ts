@@ -32,6 +32,26 @@ export interface AgendaVigente {
   turnoPasoMinutos: number;
 }
 
+/**
+ * La agenda más las FECHAS en que no se atiende (feriados, vacaciones),
+ * "YYYY-MM-DD" → qué se lee ese día («Feriado (Navidad)»).
+ *
+ * Es un tipo aparte, y lo exigen las funciones que hablan de una fecha
+ * concreta: pasarles la sede pelada tiene que romper la compilación, porque
+ * sin las fechas contestarían que un feriado se atiende. Se arma con
+ * `useSedesConCierres`.
+ */
+export interface AgendaConCierres extends AgendaVigente {
+  diasNoLaborables: ReadonlyMap<string, string>;
+}
+
+/**
+ * Cuántos días se mira hacia adelante o atrás para encontrar uno de atención.
+ * Un año: unas vacaciones de un mes dejaban corta la búsqueda de dos semanas,
+ * que con días de la semana solos alcanzaba.
+ */
+export const BUSQUEDA_MAXIMA_DIAS = 366;
+
 export interface FranjaAgenda {
   hora: string;
   disponible: boolean;
@@ -81,11 +101,15 @@ export function diaSemanaISO(fechaISO: string): number {
   return new Date(`${fechaISO}T00:00:00Z`).getUTCDay();
 }
 
-/** ¿Se atiende ese día en esa sede? Lista vacía = sin restricción. */
+/**
+ * ¿Se atiende ese día en esa sede? Lista vacía = sin restricción, pero un
+ * feriado cierra igual: le gana al día de la semana.
+ */
 export function esDiaDeAtencion(
-  agenda: AgendaVigente,
+  agenda: AgendaConCierres,
   fechaISO: string,
 ): boolean {
+  if (agenda.diasNoLaborables.has(fechaISO)) return false;
   if (agenda.diasAtencion.length === 0) return true;
   return agenda.diasAtencion.includes(diaSemanaISO(fechaISO));
 }
@@ -102,15 +126,14 @@ export function diasDeAtencionEnTexto(agenda: AgendaVigente): string {
 
 /**
  * Primera fecha (YYYY-MM-DD) desde `desdeISO` inclusive en la que esa sede
- * atiende. Busca hasta dos semanas: con siete días alcanza para cualquier
- * configuración no vacía, y el margen cubre el caso raro.
+ * atiende, salteando feriados y vacaciones.
  */
 export function proximoDiaDeAtencion(
-  agenda: AgendaVigente,
+  agenda: AgendaConCierres,
   desdeISO: string,
 ): string {
   let fecha = new Date(`${desdeISO}T00:00:00Z`);
-  for (let intento = 0; intento < 14; intento += 1) {
+  for (let intento = 0; intento < BUSQUEDA_MAXIMA_DIAS; intento += 1) {
     const iso = fecha.toISOString().slice(0, 10);
     if (esDiaDeAtencion(agenda, iso)) return iso;
     fecha = new Date(fecha.getTime() + 24 * 60 * 60 * 1000);

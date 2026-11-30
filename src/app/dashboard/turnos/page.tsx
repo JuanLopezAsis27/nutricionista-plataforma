@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, List, CalendarDays, FileDown } from "lucide-react";
+import { Plus, List, CalendarDays, CalendarOff, FileDown } from "lucide-react";
 import type { TurnoSalidaDto } from "@/aplicacion/dtos/turno.dto";
 import { ESTADOS_TURNO, type EstadoTurno } from "@/dominio/entidades/Turno";
 import { useTurnos } from "@/lib/hooks/useTurnos";
-import { useEstablecimientos } from "@/lib/hooks/useEstablecimientos";
+import { useSedesConCierres } from "@/lib/hooks/useSedesConCierres";
 import { useSedeActiva } from "@/lib/hooks/useSedeActiva";
 import { coloresDeSedes } from "@/lib/sedes";
 import { ETIQUETAS_ESTADO_TURNO, hoyArgentinaISO } from "@/lib/formato";
@@ -29,6 +29,7 @@ import { useAbrirGrabacion } from "@/componentes/turnos/ProveedorGrabacionConsul
 import { CalendarioTurnos } from "@/componentes/turnos/CalendarioTurnos";
 import { SelectorSede } from "@/componentes/turnos/SelectorSede";
 import { ListaTurnos } from "@/componentes/turnos/ListaTurnos";
+import { DiasNoLaborables } from "@/componentes/turnos/DiasNoLaborables";
 
 type Vista = "lista" | "calendario";
 
@@ -47,13 +48,11 @@ interface HuecoElegido {
 
 export default function PaginaTurnos() {
   const { listar } = useTurnos();
-  const { listar: listarSedes } = useEstablecimientos();
   const { sedeActivaId } = useSedeActiva();
 
   // Solo las vigentes: las archivadas siguen siendo el lugar de turnos viejos,
   // pero no son un filtro que ofrecerle a nadie.
-  const consultaSedes = listarSedes();
-  const sedes = useMemo(() => consultaSedes.data ?? [], [consultaSedes.data]);
+  const { sedes } = useSedesConCierres();
   const colores = useMemo(() => coloresDeSedes(sedes), [sedes]);
 
   const [vista, setVista] = useState<Vista>("calendario");
@@ -67,6 +66,9 @@ export default function PaginaTurnos() {
   );
   const [agendarAbierto, setAgendarAbierto] = useState(false);
   const [hueco, setHueco] = useState<HuecoElegido | null>(null);
+  const [noLaborablesAbierto, setNoLaborablesAbierto] = useState(false);
+  /** Día desde cuyo encabezado se abrió; null = desde el botón. */
+  const [diaAMarcar, setDiaAMarcar] = useState<string | null>(null);
   const [turnoReprogramar, setTurnoReprogramar] =
     useState<TurnoSalidaDto | null>(null);
   // Grabar no abre un diálogo de esta pantalla: se le pide al proveedor del
@@ -101,6 +103,11 @@ export default function PaginaTurnos() {
       fecha ? { fecha, hora, establecimientoId, duracionMinutos } : null,
     );
     setAgendarAbierto(true);
+  }
+
+  function abrirNoLaborables(fechaISO: string | null) {
+    setDiaAMarcar(fechaISO);
+    setNoLaborablesAbierto(true);
   }
 
   return (
@@ -145,6 +152,11 @@ export default function PaginaTurnos() {
             </SelectContent>
           </Select>
 
+          <Button variant="outline" onClick={() => abrirNoLaborables(null)}>
+            <CalendarOff className="h-4 w-4" />
+            Días no laborables
+          </Button>
+
           <Button asChild variant="outline">
             <a href={`/api/turnos/excel?${parametrosExcel.toString()}`}>
               <FileDown className="h-4 w-4" />
@@ -184,6 +196,7 @@ export default function PaginaTurnos() {
           onAgendar={abrirAlta}
           onReprogramar={setTurnoReprogramar}
           onGrabar={abrirPanel}
+          onMarcarDia={abrirNoLaborables}
         />
       )}
 
@@ -203,6 +216,20 @@ export default function PaginaTurnos() {
             establecimientoInicialId={hueco?.establecimientoId}
             duracionInicial={hueco?.duracionMinutos}
             onTerminado={() => setAgendarAbierto(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Feriados y días no laborables */}
+      <Dialog open={noLaborablesAbierto} onOpenChange={setNoLaborablesAbierto}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Feriados, vacaciones y días no laborables</DialogTitle>
+          </DialogHeader>
+          <DiasNoLaborables
+            key={diaAMarcar ?? ""}
+            fechaInicial={diaAMarcar}
+            sedes={sedes}
           />
         </DialogContent>
       </Dialog>

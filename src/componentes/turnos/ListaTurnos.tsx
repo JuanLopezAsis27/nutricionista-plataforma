@@ -4,10 +4,18 @@ import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TurnoSalidaDto } from "@/aplicacion/dtos/turno.dto";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
 import { useSedeActiva } from "@/lib/hooks/useSedeActiva";
-import { agendaUnificada, etiquetaSede } from "@/lib/sedes";
-import { esDiaDeAtencion, diasDeAtencionEnTexto } from "@/lib/agenda";
+import {
+  agendaUnificada,
+  etiquetaSede,
+  rotuloDeCierre,
+  type SedeConCierres,
+} from "@/lib/sedes";
+import {
+  BUSQUEDA_MAXIMA_DIAS,
+  esDiaDeAtencion,
+  diasDeAtencionEnTexto,
+} from "@/lib/agenda";
 import { sumarDias } from "@/lib/calendarioSemanal";
 import {
   aFechaISO,
@@ -28,14 +36,11 @@ import { CobroTurno } from "@/componentes/turnos/CobroTurno";
 import { MiniMes } from "@/componentes/turnos/MiniMes";
 import { AccionesLoteTurnos } from "@/componentes/turnos/AccionesLoteTurnos";
 
-/** Cuántos días mira hacia adelante o atrás para encontrar uno de atención. */
-const BUSQUEDA_MAXIMA_DIAS = 14;
-
 interface PropsListaTurnos {
   /** Turnos ya recortados por sede y estado (los filtra el servidor). */
   turnos: TurnoSalidaDto[];
   cargando: boolean;
-  sedes: EstablecimientoSalidaDto[];
+  sedes: SedeConCierres[];
   colores: Map<string, string>;
   /** Día que se está mirando (YYYY-MM-DD), o null para ver todos juntos. */
   fechaISO: string | null;
@@ -216,6 +221,7 @@ export function ListaTurnos({
   ];
 
   const ancla = fechaISO ?? hoyISO;
+  const rotulo = fechaISO ? rotuloDeCierre(sedesVisibles, fechaISO) : null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
@@ -240,6 +246,7 @@ export function ListaTurnos({
           hoyISO={hoyISO}
           onSeleccionar={irA}
           esDiaDeAtencion={atiende}
+          rotuloNoLaborable={(iso) => agenda.diasNoLaborables.get(iso) ?? null}
         />
         <p className="text-xs text-muted-foreground">
           Se atiende {diasDeAtencionEnTexto(agenda)}. Clickeá un día para ver
@@ -258,6 +265,7 @@ export function ListaTurnos({
               {totales.cobrado + totales.pendiente > 0 &&
                 ` · Cobrado ${formatearMoneda(totales.cobrado)} · Por cobrar ${formatearMoneda(totales.pendiente)}`}
               {fechaISO && !atiende(fechaISO) && " · Día sin atención"}
+              {rotulo && ` · ${rotulo}`}
             </p>
           </div>
           <div className="flex items-center gap-1">
@@ -335,10 +343,7 @@ export function ListaTurnos({
  * saber a dónde va el paciente. Si la sede ya no está entre las vigentes, la
  * que resolvió el servidor para ese turno.
  */
-function nombreSede(
-  sedes: EstablecimientoSalidaDto[],
-  turno: TurnoSalidaDto,
-): string {
+function nombreSede(sedes: SedeConCierres[], turno: TurnoSalidaDto): string {
   const sede = sedes.find((s) => s.id === turno.establecimientoId);
   return sede ? etiquetaSede(sede) : turno.establecimientoNombre || "—";
 }

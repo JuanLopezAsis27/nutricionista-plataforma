@@ -3,14 +3,15 @@
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TurnoSalidaDto } from "@/aplicacion/dtos/turno.dto";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
 import { useSedeActiva } from "@/lib/hooks/useSedeActiva";
 import {
   agendaUnificada,
   etiquetaSede,
+  rotuloDeCierre,
   sedePorDiaDeLaSemana,
+  type SedeConCierres,
 } from "@/lib/sedes";
-import { diaSemanaISO } from "@/lib/agenda";
+import { diaSemanaISO, esDiaDeAtencion } from "@/lib/agenda";
 import { aFechaISO, hoyArgentinaISO, horaArgentinaHHmm } from "@/lib/formato";
 import { sumarDias, ventanaDeDias } from "@/lib/calendarioSemanal";
 import { Button } from "@/componentes/ui/button";
@@ -38,7 +39,7 @@ const MESES_LARGOS = [
 interface PropsCalendario {
   turnos: TurnoSalidaDto[];
   /** Las sedes vigentes, en el orden en que se muestran. */
-  sedes: EstablecimientoSalidaDto[];
+  sedes: SedeConCierres[];
   /** Color por establecimiento, compartido con el selector y la leyenda. */
   colores: Map<string, string>;
   /**
@@ -54,6 +55,8 @@ interface PropsCalendario {
   ) => void;
   onReprogramar: (turno: TurnoSalidaDto) => void;
   onGrabar: (turno: TurnoSalidaDto) => void;
+  /** Click en el encabezado de un día: marcarlo (o no) como no laborable. */
+  onMarcarDia: (fechaISO: string) => void;
 }
 
 /**
@@ -82,6 +85,7 @@ export function CalendarioTurnos({
   onAgendar,
   onReprogramar,
   onGrabar,
+  onMarcarDia,
 }: PropsCalendario) {
   // Qué agenda gobierna la grilla: la de la sede elegida, o la UNIÓN de todas
   // cuando se las mira juntas. La unión no recorta nada —días, horario y paso
@@ -113,6 +117,20 @@ export function CalendarioTurnos({
       return duenaPorDia?.get(diaSemanaISO(fechaISO)) ?? null;
     },
     [unificado, sedesVisibles, duenaPorDia],
+  );
+
+  const rotuloDelDia = useCallback(
+    (fechaISO: string) => rotuloDeCierre(sedesVisibles, fechaISO),
+    [sedesVisibles],
+  );
+  // Por la sede DEL TURNO y no por la unión: con varias a la vista el día
+  // puede estar abierto en una y cerrado justo en la del turno.
+  const atiendeLaSede = useCallback(
+    (establecimientoId: string, fechaISO: string) => {
+      const sede = sedes.find((s) => s.id === establecimientoId);
+      return !sede || esDiaDeAtencion(sede, fechaISO);
+    },
+    [sedes],
   );
 
   const hoyISO = hoyArgentinaISO();
@@ -168,11 +186,14 @@ export function CalendarioTurnos({
           turnosPorDia={turnosPorDia}
           hoyISO={hoyISO}
           onSeleccionar={irA}
+          rotuloNoLaborable={(iso) => agenda.diasNoLaborables.get(iso) ?? null}
         />
         <p className="text-xs text-muted-foreground">
           {unificado && !duenaPorDia
             ? "Clickeá un día para ver esa semana o un turno para abrir su ficha. Para agendar desde un hueco, elegí un establecimiento: los consultorios comparten días u horarios y el hueco no diría en cuál."
-            : "Clickeá un día para ver esa semana, un turno para abrir su ficha o un hueco libre para agendar."}
+            : "Clickeá un día para ver esa semana, un turno para abrir su ficha o un hueco libre para agendar."}{" "}
+          Clickeá el encabezado de un día para marcarlo como feriado, vacaciones
+          o no laborable.
         </p>
 
         {/* La leyenda solo aparece cuando el color significa algo: con una sola
@@ -241,6 +262,9 @@ export function CalendarioTurnos({
           onAgendar={onAgendar}
           onReprogramar={onReprogramar}
           onGrabar={onGrabar}
+          onMarcarDia={onMarcarDia}
+          rotuloDelDia={rotuloDelDia}
+          atiendeLaSede={atiendeLaSede}
           turnoAbiertoId={turnoAbiertoId}
           onAbrirTurno={setTurnoAbiertoId}
         />

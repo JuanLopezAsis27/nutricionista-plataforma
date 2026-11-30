@@ -1,3 +1,4 @@
+import type { DiaNoLaborable } from "../entidades/DiaNoLaborable";
 import type { Establecimiento } from "../entidades/Establecimiento";
 import { ErrorTurnoFueraDeAtencion } from "../errores/ErrorTurnoFueraDeAtencion";
 
@@ -33,15 +34,32 @@ export interface FranjaTurno {
  * expresar con una sola lista de días para todo el consultorio. Por eso recibe
  * la entidad ya resuelta en vez del repositorio de configuración: quién decide
  * en qué sede cae el turno es el caso de uso, y acá solo se lo compara.
+ *
+ * `diasNoLaborables` son los feriados y cierres que tocan la FECHA del turno
+ * (`IDiaNoLaborableRepositorio.listarQueCubren`), de cualquier sede: cuáles
+ * cierran ESTA lo decide la entidad. Es obligatorio a propósito: un camino
+ * nuevo que agende sin leerlos tiene que romper la compilación.
  */
 export function verificarDentroDeLaAgenda(
   establecimiento: Establecimiento,
   turno: FranjaTurno,
+  diasNoLaborables: ReadonlyArray<DiaNoLaborable>,
 ): void {
   if (!establecimiento.atiendeEl(turno.fecha)) {
     const dia = NOMBRES_DIA[turno.fecha.getUTCDay()] ?? "ese día";
     throw new ErrorTurnoFueraDeAtencion(
       `En «${establecimiento.nombre}» no se atiende los ${dia}. Cambiá la fecha, elegí otro establecimiento o sumá el día en Configuración.`,
+    );
+  }
+
+  // Después del día de la semana: si ese día ya no se atiende, ese es el
+  // motivo que hay que decir, haya o no un feriado encima.
+  const cierre = diasNoLaborables.find((dia) =>
+    dia.cierra(establecimiento.id, turno.fecha),
+  );
+  if (cierre) {
+    throw new ErrorTurnoFueraDeAtencion(
+      `El ${fechaLegible(turno.fecha)} está marcado como «${cierre.rotulo}». Elegí otra fecha o quitá la marca desde el calendario de turnos.`,
     );
   }
 
@@ -52,4 +70,10 @@ export function verificarDentroDeLaAgenda(
       `El turno de las ${turno.hora} (${turno.duracionMinutos} min) no entra en el horario de «${establecimiento.nombre}» (${desde} a ${hasta}).`,
     );
   }
+}
+
+/** dd/mm/aaaa en UTC: la fecha del turno es un DATE a medianoche UTC. */
+function fechaLegible(fecha: Date): string {
+  const [anio, mes, dia] = fecha.toISOString().slice(0, 10).split("-");
+  return `${dia}/${mes}/${anio}`;
 }

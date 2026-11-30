@@ -51,3 +51,5 @@ export { ErrorPlanificacionDuplicada } from "./ErrorPlanificacionDuplicada";
 export { ErrorDeporteDuplicado } from "./ErrorDeporteDuplicado";
 export { ErrorDeporteNoEncontrado } from "./ErrorDeporteNoEncontrado";
 export { ErrorDeporteEnUso } from "./ErrorDeporteEnUso";
+export { ErrorDiaNoLaborableNoEncontrado } from "./ErrorDiaNoLaborableNoEncontrado";
+export { ErrorDiaNoLaborableDuplicado } from "./ErrorDiaNoLaborableDuplicado";

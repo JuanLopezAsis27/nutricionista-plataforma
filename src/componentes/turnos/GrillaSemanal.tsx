@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import type { TurnoSalidaDto } from "@/aplicacion/dtos/turno.dto";
-import type { AgendaVigente } from "@/lib/agenda";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
+import type { AgendaConCierres } from "@/lib/agenda";
+import type { SedeConCierres } from "@/lib/sedes";
 import type { EstadoTurno } from "@/dominio/entidades/Turno";
 import {
   aHora,
@@ -62,7 +62,7 @@ interface PropsGrillaSemanal {
    * La agenda que gobierna la grilla: la de la sede elegida, o la unión de
    * todas cuando se las mira juntas (ver `agendaUnificada`).
    */
-  agenda: AgendaVigente;
+  agenda: AgendaConCierres;
   /**
    * Se están mirando varias sedes a la vez: los globos llevan el color de su
    * establecimiento en el filo y aparece la leyenda.
@@ -77,7 +77,13 @@ interface PropsGrillaSemanal {
    * lugar. Si devuelve `null` no se dibujan huecos, porque ofrecer uno sería
    * ofrecer un turno que alguna de las sedes va a rechazar.
    */
-  sedeDelDia: (fechaISO: string) => EstablecimientoSalidaDto | null;
+  sedeDelDia: (fechaISO: string) => SedeConCierres | null;
+  /** Qué se lee arriba de un día no laborable; null si no lo es. */
+  rotuloDelDia: (fechaISO: string) => string | null;
+  /** ¿Esa sede atiende esa fecha? (días de la semana y feriados). */
+  atiendeLaSede: (establecimientoId: string, fechaISO: string) => boolean;
+  /** Click en el encabezado del día: marcarlo como no laborable. */
+  onMarcarDia: (fechaISO: string) => void;
   /** Color por establecimiento, para distinguirlos en la vista unificada. */
   colores: Map<string, string>;
   hoyISO: string;
@@ -122,9 +128,12 @@ export function GrillaSemanal({
   unificado,
   colores,
   sedeDelDia,
+  rotuloDelDia,
+  atiendeLaSede,
   hoyISO,
   ahoraHHmm,
   onAgendar,
+  onMarcarDia,
   onReprogramar,
   onGrabar,
   turnoAbiertoId,
@@ -196,10 +205,23 @@ export function GrillaSemanal({
             {dias.map((dia) => {
               const fecha = new Date(`${dia}T00:00:00Z`);
               const esHoy = dia === hoyISO;
+              const rotulo = rotuloDelDia(dia);
               return (
-                <div
+                <button
                   key={dia}
-                  className="flex-1 border-l py-1.5 text-center"
+                  type="button"
+                  onClick={() => onMarcarDia(dia)}
+                  title={
+                    rotulo ?? "Marcar como feriado, vacaciones o no laborable"
+                  }
+                  className={cn(
+                    // El rótulo se corta en vez de ensanchar la columna, que
+                    // la desalinearía del cuerpo. `justify-start`: un botón
+                    // centra su contenido, y los días sin rótulo quedarían
+                    // más abajo que los que sí lo tienen.
+                    "flex flex-1 flex-col justify-start overflow-hidden border-l py-1.5 text-center transition-colors hover:bg-muted",
+                    rotulo && "bg-rose-50 dark:bg-rose-950/30",
+                  )}
                   style={{ minWidth: ANCHO_MIN_DIA }}
                 >
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -214,7 +236,12 @@ export function GrillaSemanal({
                   >
                     {fecha.getUTCDate()}
                   </p>
-                </div>
+                  {rotulo && (
+                    <p className="truncate px-1 text-[11px] text-rose-700 dark:text-rose-300">
+                      {rotulo}
+                    </p>
+                  )}
+                </button>
               );
             })}
           </div>
@@ -250,6 +277,7 @@ export function GrillaSemanal({
                   unificado={unificado}
                   colores={colores}
                   sedeDelDia={sedeDelDia}
+                  atiendeLaSede={atiendeLaSede}
                   desdeMinutos={desdeMinutos}
                   hastaMinutos={hastaMinutos}
                   altoTotal={altoTotal}
@@ -277,10 +305,11 @@ interface PropsColumnaDia {
   dia: string;
   bloques: BloqueTurno[];
   turnosDelDia: TurnoSalidaDto[];
-  agenda: AgendaVigente;
+  agenda: AgendaConCierres;
   unificado: boolean;
   colores: Map<string, string>;
-  sedeDelDia: (fechaISO: string) => EstablecimientoSalidaDto | null;
+  sedeDelDia: (fechaISO: string) => SedeConCierres | null;
+  atiendeLaSede: (establecimientoId: string, fechaISO: string) => boolean;
   desdeMinutos: number;
   hastaMinutos: number;
   altoTotal: number;
@@ -312,6 +341,7 @@ function ColumnaDia({
   unificado,
   colores,
   sedeDelDia,
+  atiendeLaSede,
   desdeMinutos,
   hastaMinutos,
   altoTotal,
@@ -382,7 +412,12 @@ function ColumnaDia({
 
   return (
     <div
-      className={cn("relative flex-1 border-l", !diaHabil && "bg-muted/40")}
+      className={cn(
+        "relative flex-1 border-l",
+        agenda.diasNoLaborables.has(dia)
+          ? "bg-rose-50/60 dark:bg-rose-950/20"
+          : !diaHabil && "bg-muted/40",
+      )}
       style={{ height: altoTotal, minWidth: ANCHO_MIN_DIA }}
     >
       {/* Rayado de fondo: solo las horas en punto. Con una línea por franja la
@@ -439,13 +474,15 @@ function ColumnaDia({
         // Antes se buscaba en un mapa armado con la primera página del
         // listado de pacientes, y los que no entraban salían "Paciente".
         const nombre = bloque.turno.pacienteNombre;
-        const reocupable = horarioReocupable(
-          bloque.turno,
-          turnosDelDia,
-          dia,
-          hoyISO,
-          minutosAhora,
-        );
+        const reocupable =
+          atiendeLaSede(bloque.turno.establecimientoId, dia) &&
+          horarioReocupable(
+            bloque.turno,
+            turnosDelDia,
+            dia,
+            hoyISO,
+            minutosAhora,
+          );
 
         return (
           <Popover

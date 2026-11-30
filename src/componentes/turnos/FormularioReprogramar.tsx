@@ -4,18 +4,12 @@ import { useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CalendarOff } from "lucide-react";
 import type { TurnoSalidaDto } from "@/aplicacion/dtos/turno.dto";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
 import { useTurnos } from "@/lib/hooks/useTurnos";
-import { useEstablecimientos } from "@/lib/hooks/useEstablecimientos";
+import { useSedesConCierres } from "@/lib/hooks/useSedesConCierres";
+import type { SedeConCierres } from "@/lib/sedes";
 import { aFechaISO, hoyArgentinaISO, horaArgentinaHHmm } from "@/lib/formato";
-import {
-  franjasDelDia,
-  esDiaDeAtencion,
-  diasDeAtencionEnTexto,
-  ETIQUETA_MOTIVO,
-} from "@/lib/agenda";
+import { franjasDelDia, esDiaDeAtencion, ETIQUETA_MOTIVO } from "@/lib/agenda";
 import { Button } from "@/componentes/ui/button";
 import { Input } from "@/componentes/ui/input";
 import { Skeleton } from "@/componentes/ui/skeleton";
@@ -35,6 +29,7 @@ import {
   FormMessage,
 } from "@/componentes/ui/form";
 import { duracionTurno } from "./FormularioTurno";
+import { AvisoDiaCerrado } from "./AvisoDiaCerrado";
 
 /**
  * Esquema del formulario de reprogramación. Exportado para el test de
@@ -70,12 +65,9 @@ export function FormularioReprogramar(props: PropsFormularioReprogramar) {
   // agendó en el consultorio del barrio, moverlo tiene que respetar los días y
   // el horario de ahí. Se piden también las archivadas porque un turno viejo
   // puede apuntar a una sede que ya cerró.
-  const { listar } = useEstablecimientos();
-  const consulta = listar({ incluirArchivados: true });
-  const sede = consulta.data?.find(
-    (e) => e.id === props.turno.establecimientoId,
-  );
-  if (consulta.isLoading || !sede) {
+  const { sedes, cargando } = useSedesConCierres({ incluirArchivados: true });
+  const sede = sedes.find((e) => e.id === props.turno.establecimientoId);
+  if (cargando || !sede) {
     return <Skeleton className="h-64 w-full" />;
   }
   return <FormularioReprogramarInterno {...props} sede={sede} />;
@@ -85,7 +77,7 @@ function FormularioReprogramarInterno({
   turno,
   onTerminado,
   sede,
-}: PropsFormularioReprogramar & { sede: EstablecimientoSalidaDto }) {
+}: PropsFormularioReprogramar & { sede: SedeConCierres }) {
   const { reprogramar, listar } = useTurnos();
   const hoy = hoyArgentinaISO();
 
@@ -236,16 +228,7 @@ function FormularioReprogramarInterno({
           />
         </div>
 
-        {!diaHabil && (
-          <p className="flex items-start gap-2 rounded-md border border-yellow-300/60 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-200">
-            <CalendarOff className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Ese día el consultorio no atiende. Días de atención:{" "}
-              {diasDeAtencionEnTexto(sede)}. Se cambian en Configuración →
-              Establecimientos.
-            </span>
-          </p>
-        )}
+        {!diaHabil && <AvisoDiaCerrado agenda={sede} fechaISO={fechaActual} />}
 
         {diaHabil && sinHorarios && (
           <p className="text-sm text-muted-foreground">

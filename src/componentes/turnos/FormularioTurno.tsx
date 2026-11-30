@@ -4,19 +4,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { CalendarOff } from "lucide-react";
 import { useTurnos } from "@/lib/hooks/useTurnos";
 import { usePacientes } from "@/lib/hooks/usePacientes";
-import { useEstablecimientos } from "@/lib/hooks/useEstablecimientos";
+import { useSedesConCierres } from "@/lib/hooks/useSedesConCierres";
 import { useSedeActiva } from "@/lib/hooks/useSedeActiva";
-import { etiquetaSede } from "@/lib/sedes";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
+import { etiquetaSede, type SedeConCierres } from "@/lib/sedes";
 import { hoyArgentinaISO, horaArgentinaHHmm } from "@/lib/formato";
 import {
   franjasDelDia,
   esDiaDeAtencion,
   proximoDiaDeAtencion,
-  diasDeAtencionEnTexto,
   ETIQUETA_MOTIVO,
 } from "@/lib/agenda";
 import { Button } from "@/componentes/ui/button";
@@ -39,6 +36,7 @@ import {
   FormMessage,
 } from "@/componentes/ui/form";
 import { SelectorPaciente } from "@/componentes/pacientes/SelectorPaciente";
+import { AvisoDiaCerrado } from "@/componentes/turnos/AvisoDiaCerrado";
 
 /**
  * Duración del turno, en minutos y como texto (viene de un `<select>`).
@@ -111,14 +109,12 @@ interface PropsFormularioTurno {
  * formulario no dijera nada—.
  */
 export function FormularioTurno(props: PropsFormularioTurno) {
-  const { listar } = useEstablecimientos();
+  const { sedes, cargando } = useSedesConCierres();
   const { sedeActivaId } = useSedeActiva();
-  const consulta = listar();
 
-  if (consulta.isLoading) {
+  if (cargando) {
     return <Skeleton className="h-96 w-full" />;
   }
-  const sedes = consulta.data ?? [];
   // Sin ninguna sede no hay agenda que ofrecer, y el servidor rechazaría el
   // alta igual. Se dice acá, que es donde el profesional puede resolverlo.
   if (sedes.length === 0) {
@@ -162,8 +158,8 @@ function FormularioTurnoInterno({
   sedes,
   sedeInicial,
 }: PropsFormularioTurno & {
-  sedes: EstablecimientoSalidaDto[];
-  sedeInicial: EstablecimientoSalidaDto;
+  sedes: SedeConCierres[];
+  sedeInicial: SedeConCierres;
 }) {
   const { agendar, listar } = useTurnos();
   const { obtenerPorId: obtenerPaciente } = usePacientes();
@@ -405,16 +401,7 @@ function FormularioTurnoInterno({
           />
         </div>
 
-        {!diaHabil && (
-          <p className="flex items-start gap-2 rounded-md border border-yellow-300/60 bg-yellow-50 p-3 text-sm text-yellow-800 dark:border-yellow-500/30 dark:bg-yellow-500/10 dark:text-yellow-200">
-            <CalendarOff className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Ese día el consultorio no atiende. Días de atención:{" "}
-              {diasDeAtencionEnTexto(sede)}. Se cambian en Configuración →
-              Establecimientos.
-            </span>
-          </p>
-        )}
+        {!diaHabil && <AvisoDiaCerrado agenda={sede} fechaISO={fechaActual} />}
 
         {diaHabil && sinHorarios && (
           <p className="text-sm text-muted-foreground">

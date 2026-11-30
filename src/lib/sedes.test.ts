@@ -1,10 +1,14 @@
 import { describe, it, expect } from "vitest";
-import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
-import { agendaUnificada, coloresDeSedes, sedePorDiaDeLaSemana } from "./sedes";
+import {
+  agendaUnificada,
+  coloresDeSedes,
+  rotuloDeCierre,
+  sedePorDiaDeLaSemana,
+  type SedeConCierres,
+} from "./sedes";
+import { esDiaDeAtencion } from "./agenda";
 
-function sede(
-  cambios: Partial<EstablecimientoSalidaDto> = {},
-): EstablecimientoSalidaDto {
+function sede(cambios: Partial<SedeConCierres> = {}): SedeConCierres {
   return {
     id: "est-1",
     nombre: "Centro",
@@ -18,6 +22,7 @@ function sede(
     atencionHoraDesde: "09:00",
     atencionHoraHasta: "13:00",
     diasAtencion: [1, 3],
+    diasNoLaborables: new Map(),
     archivadoEn: null,
     creadoEn: new Date(),
     actualizadoEn: new Date(),
@@ -189,5 +194,54 @@ describe("sedePorDiaDeLaSemana", () => {
 
   it("sin sedes no resuelve nada", () => {
     expect(sedePorDiaDeLaSemana([])).toBeNull();
+  });
+});
+
+describe("días no laborables con varias sedes", () => {
+  // 2026-07-06 es lunes; 2026-07-07, martes.
+  const LUNES = "2026-07-06";
+  const cerrada = (motivo: string) => new Map([[LUNES, motivo]]);
+
+  it("el cierre de una sede no cierra el día si la otra lo atiende", () => {
+    const agenda = agendaUnificada([
+      sede({ id: "a", diasAtencion: [1], diasNoLaborables: cerrada("Obra") }),
+      sede({ id: "b", diasAtencion: [1, 2] }),
+    ]);
+
+    expect(esDiaDeAtencion(agenda, LUNES)).toBe(true);
+  });
+
+  it("el cierre de la única sede que atendía ese día lo cierra", () => {
+    const agenda = agendaUnificada([
+      sede({ id: "a", diasAtencion: [1], diasNoLaborables: cerrada("Obra") }),
+      sede({ id: "b", diasAtencion: [2] }),
+    ]);
+
+    expect(esDiaDeAtencion(agenda, LUNES)).toBe(false);
+    expect(agenda.diasNoLaborables.get(LUNES)).toBe("Obra");
+  });
+
+  it("un feriado de todas cierra el día y se nombra una sola vez", () => {
+    const sedes = [
+      sede({ id: "a", diasNoLaborables: cerrada("Feriado") }),
+      sede({ id: "b", diasNoLaborables: cerrada("Feriado") }),
+    ];
+
+    expect(esDiaDeAtencion(agendaUnificada(sedes), LUNES)).toBe(false);
+    expect(rotuloDeCierre(sedes, LUNES)).toBe("Feriado");
+  });
+
+  it("con una sola sede cerrada, el rótulo dice cuál", () => {
+    const sedes = [
+      sede({
+        id: "a",
+        nombre: "Centro",
+        diasNoLaborables: cerrada("Obra"),
+      }),
+      sede({ id: "b", nombre: "Barrio" }),
+    ];
+
+    expect(rotuloDeCierre(sedes, LUNES)).toBe("Centro: Obra");
+    expect(rotuloDeCierre(sedes, "2026-07-07")).toBeNull();
   });
 });

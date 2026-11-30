@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { ReprogramarTurno } from "./ReprogramarTurno";
 import { ErrorTurnoNoEncontrado } from "@/dominio/errores/ErrorTurnoNoEncontrado";
+import { DiaNoLaborable } from "@/dominio/entidades/DiaNoLaborable";
 import { ErrorTurnoConflicto } from "@/dominio/errores/ErrorTurnoConflicto";
 import { ErrorValidacion } from "@/dominio/errores/ErrorValidacion";
 import { ErrorTurnoFueraDeAtencion } from "@/dominio/errores/ErrorTurnoFueraDeAtencion";
@@ -8,6 +9,7 @@ import { ErrorEstablecimientoNoEncontrado } from "@/dominio/errores/ErrorEstable
 import {
   mockTurnoRepositorio,
   mockEstablecimientoRepositorio,
+  mockDiaNoLaborableRepositorio,
   establecimientoEjemplo,
   turnoEjemplo,
 } from "../_ayudas-test";
@@ -24,6 +26,7 @@ describe("ReprogramarTurno", () => {
     const casoUso = new ReprogramarTurno(
       repositorio,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const turno = await casoUso.ejecutar({ id: "tur-1", fecha, hora: "11:00" });
@@ -41,6 +44,7 @@ describe("ReprogramarTurno", () => {
     const casoUso = new ReprogramarTurno(
       repositorio,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -53,6 +57,7 @@ describe("ReprogramarTurno", () => {
     const casoUso = new ReprogramarTurno(
       repositorio,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -69,6 +74,7 @@ describe("ReprogramarTurno", () => {
     const casoUso = new ReprogramarTurno(
       repositorio,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -85,6 +91,7 @@ describe("ReprogramarTurno", () => {
     const casoUso = new ReprogramarTurno(
       repositorio,
       mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -104,6 +111,7 @@ describe("ReprogramarTurno", () => {
       mockEstablecimientoRepositorio({
         obtenerPorId: vi.fn(async () => sede),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -125,6 +133,7 @@ describe("ReprogramarTurno", () => {
       mockEstablecimientoRepositorio({
         obtenerPorId: vi.fn(async () => destino),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     const turno = await casoUso.ejecutar({
@@ -143,7 +152,11 @@ describe("ReprogramarTurno", () => {
       obtenerEnFecha: vi.fn(async () => []),
     });
     const establecimientos = mockEstablecimientoRepositorio();
-    const casoUso = new ReprogramarTurno(repositorio, establecimientos);
+    const casoUso = new ReprogramarTurno(
+      repositorio,
+      establecimientos,
+      mockDiaNoLaborableRepositorio(),
+    );
 
     const turno = await casoUso.ejecutar({ id: "tur-1", fecha, hora: "11:00" });
 
@@ -163,6 +176,7 @@ describe("ReprogramarTurno", () => {
       mockEstablecimientoRepositorio({
         obtenerPorId: vi.fn(async () => null),
       }),
+      mockDiaNoLaborableRepositorio(),
     );
 
     await expect(
@@ -173,6 +187,31 @@ describe("ReprogramarTurno", () => {
         establecimientoId: "est-inventado",
       }),
     ).rejects.toBeInstanceOf(ErrorEstablecimientoNoEncontrado);
+    expect(repositorio.actualizar).not.toHaveBeenCalled();
+  });
+
+  it("rechaza mover el turno a un día no laborable", async () => {
+    const repositorio = mockTurnoRepositorio({
+      obtenerPorId: vi.fn(async () => turnoEjemplo()),
+      obtenerEnFecha: vi.fn(async () => []),
+    });
+    const casoUso = new ReprogramarTurno(
+      repositorio,
+      mockEstablecimientoRepositorio(),
+      mockDiaNoLaborableRepositorio({
+        listarQueCubren: vi.fn(async () => [
+          DiaNoLaborable.crear({
+            tipo: "FERIADO",
+            desde: fecha,
+            motivo: "Feriado",
+          }),
+        ]),
+      }),
+    );
+
+    await expect(
+      casoUso.ejecutar({ id: "tur-1", fecha, hora: "11:00" }),
+    ).rejects.toBeInstanceOf(ErrorTurnoFueraDeAtencion);
     expect(repositorio.actualizar).not.toHaveBeenCalled();
   });
 });

@@ -35,7 +35,8 @@ Establecimiento.atiendeEl(fecha)         ← ¿se atiende ese día EN ESA SEDE?
 Establecimiento.admiteHorario(hora, min) ← ¿entra completo en su horario?
         ↑
 dominio/servicios/agendaConsultorio.ts
-  verificarDentroDeLaAgenda(establecimiento, { fecha, hora, duracionMinutos })
+  verificarDentroDeLaAgenda(establecimiento, { fecha, hora, duracionMinutos },
+                            diasNoLaborables)   ← los que tocan esa fecha
         ↑                        ↑
    AgendarTurno          ReprogramarTurno
    (sede resuelta)       (sede donde QUEDA el turno)
@@ -57,7 +58,7 @@ cubre.
 estuvo solo en el alta, reprogramar era la puerta de atrás para dejar un turno
 un domingo. Duplicarla en los dos deja que uno se olvide al cambiarla.
 
-## Las tres reglas
+## Las cuatro reglas
 
 ### 1. Día de atención
 
@@ -71,7 +72,45 @@ como domingo y quedaría rechazado.
 consultorio que todavía no configuró su agenda tiene que poder agendar, y
 vaciar el campo no puede ser la forma de bloquearse a sí mismo.
 
-### 2. Horario de atención
+### 2. Feriados y días no laborables
+
+`diasAtencion` habla de días de la SEMANA; `DiaNoLaborable` (migración 101)
+habla de **fechas**, y le gana: «los martes se atiende, el martes 8 de
+diciembre no». También cierra una sede sin restricción de días.
+
+- **Es un período inclusivo** (`desde`–`hasta`), no una fila por día: unas
+  vacaciones se cargan y se sacan de una vez. Un feriado es un período de un
+  día. Hasta un año, para frenar un año mal tipeado.
+- **Lleva una etiqueta** (`TipoDiaNoLaborable`, migración 102): `NO_LABORABLE`,
+  `FERIADO` o `VACACIONES`. Es lo que se LEE, no una regla: los tres cierran lo
+  mismo. El `motivo` sigue aparte y la precisa, y los dos juntos son el
+  `rotulo` de la entidad —«Feriado (Navidad)»—, que es lo que muestran el
+  calendario, los formularios y el error. Es obligatoria y sin default en la
+  base: un alta que se la olvide falla en vez de guardar una que nadie eligió.
+- **`establecimientoId` null = todos los consultorios**, que es lo que es un
+  feriado. Con valor cierra solo esa sede. Cuál cierra cuál lo decide la
+  entidad (`cierra`), no la consulta.
+- **No toca los turnos ya dados.** Cancelar le avisa al paciente y lo saca del
+  calendario sincronizado; no puede pasar como efecto secundario de marcar un
+  feriado. La pantalla dice cuántos hay, antes de marcar y después en la
+  lista, y el profesional los reprograma o los cancela.
+- **No se edita**: se quita y se vuelve a cargar, también para cambiarle la
+  etiqueta.
+- El mismo período con el mismo alcance no se carga dos veces, ni con otra
+  etiqueta (lo dice
+  `CrearDiaNoLaborable`; en la base, un único `NULLS NOT DISTINCT`, porque
+  «todos» es un NULL). Dos que se PISAN sí conviven: un feriado adentro de las
+  vacaciones.
+- No hay una lista de feriados nacionales precargada: los marca el profesional.
+
+`verificarDentroDeLaAgenda` los recibe como **parámetro obligatorio**, ya
+leídos (`listarQueCubren(fecha)`): un camino nuevo que agende sin leerlos no
+compila. Lo mismo del lado de la pantalla: `esDiaDeAtencion` y
+`proximoDiaDeAtencion` exigen una `AgendaConCierres`, que se arma con
+`useSedesConCierres`; con la sede pelada contestarían que un feriado se
+atiende.
+
+### 3. Horario de atención
 
 Se mira el **fin** del turno, no solo el inicio: una consulta de 30 minutos que
 arranca a la hora de cierre no es un turno válido, es media hora después de
@@ -83,7 +122,7 @@ cambia la duración a 60 minutos, la lista se recorta sola.
 
 Sin horario configurado (ambos `null`) no hay restricción.
 
-### 3. Franja ocupada
+### 4. Franja ocupada
 
 Solo en la pantalla, porque el dominio ya la tenía: `AgendarTurno` compara con
 `Turno.seSolapaCon` y lanza `ErrorTurnoConflicto`. Lo que faltaba era mostrarlo
@@ -107,9 +146,12 @@ En el desplegable de hora cada franja apagada dice por qué:
 Además:
 
 - el formulario **abre en el próximo día de atención**
-  (`proximoDiaDeAtencion`), no en un día cerrado donde nada se puede agendar;
-- si el profesional elige a mano un día cerrado, aparece un aviso con la lista
-  de días que sí atiende y el botón de agendar se apaga;
+  (`proximoDiaDeAtencion`), no en un día cerrado donde nada se puede agendar.
+  Busca hasta un año: dos semanas alcanzaban con días de la semana solos, pero
+  unas vacaciones de un mes la dejaban corta;
+- si el profesional elige a mano un día cerrado, `AvisoDiaCerrado` dice por qué
+  —el rótulo del día no laborable, o la lista de días que sí atiende— y el
+  botón de agendar se apaga;
 - si cambia el día o la duración y la hora elegida deja de estar disponible, se
   reubica sola en la primera libre. Sin eso el formulario se enviaría con una
   hora que el servidor va a rechazar.

@@ -1,5 +1,8 @@
 import type { EstablecimientoSalidaDto } from "@/aplicacion/dtos/establecimiento.dto";
-import type { AgendaVigente } from "@/lib/agenda";
+import { esDiaDeAtencion, type AgendaConCierres } from "@/lib/agenda";
+
+/** Una sede con las fechas en que no atiende (ver `useSedesConCierres`). */
+export type SedeConCierres = EstablecimientoSalidaDto & AgendaConCierres;
 
 /**
  * Vista de la agenda: una sede concreta, o TODAS juntas.
@@ -67,13 +70,16 @@ export function coloresDeSedes(
  *   turno.
  * - **Paso y duración**: los más chicos, para que la grilla no saltee franjas
  *   que alguna sede sí ofrece.
+ * - **Días no laborables**: solo las fechas en que NO atiende ninguna. Un
+ *   cierre de una sede no cierra el día si ese día atiende la otra, y sí lo
+ *   cierra si era la única que atendía ese día de la semana.
  *
  * Sin sedes devuelve una agenda sin restricciones: no hay nada que unir y la
  * pantalla tiene que poder dibujarse igual.
  */
 export function agendaUnificada(
-  sedes: ReadonlyArray<EstablecimientoSalidaDto>,
-): AgendaVigente {
+  sedes: ReadonlyArray<SedeConCierres>,
+): AgendaConCierres {
   if (sedes.length === 0) {
     return {
       diasAtencion: [],
@@ -81,6 +87,7 @@ export function agendaUnificada(
       atencionHoraHasta: null,
       turnoDuracionMinutos: 30,
       turnoPasoMinutos: 15,
+      diasNoLaborables: new Map(),
     };
   }
 
@@ -104,7 +111,46 @@ export function agendaUnificada(
     atencionHoraHasta: hasta,
     turnoDuracionMinutos: Math.min(...sedes.map((s) => s.turnoDuracionMinutos)),
     turnoPasoMinutos: Math.min(...sedes.map((s) => s.turnoPasoMinutos)),
+    diasNoLaborables: cierresDeTodas(sedes),
   };
+}
+
+/** Las fechas marcadas en que ninguna de las sedes atiende, con su rótulo. */
+function cierresDeTodas(
+  sedes: ReadonlyArray<SedeConCierres>,
+): Map<string, string> {
+  const fechas = new Set(sedes.flatMap((s) => [...s.diasNoLaborables.keys()]));
+  const cierres = new Map<string, string>();
+  for (const fecha of fechas) {
+    if (sedes.some((s) => esDiaDeAtencion(s, fecha))) continue;
+    const rotulos = sedes
+      .map((s) => s.diasNoLaborables.get(fecha))
+      .filter((r) => r !== undefined);
+    cierres.set(fecha, [...new Set(rotulos)].join(" · "));
+  }
+  return cierres;
+}
+
+/**
+ * Qué dice el calendario arriba de un día no laborable, o null si no lo es.
+ *
+ * Con varias sedes a la vista y solo algunas cerradas se nombra cuáles: el
+ * día sigue abierto en la otra, y el rótulo suelto diría que no.
+ */
+export function rotuloDeCierre(
+  sedes: ReadonlyArray<SedeConCierres>,
+  fechaISO: string,
+): string | null {
+  const cerradas = sedes.filter((s) => s.diasNoLaborables.has(fechaISO));
+  if (cerradas.length === 0) return null;
+  if (cerradas.length < sedes.length) {
+    return cerradas
+      .map((s) => `${s.nombre}: ${s.diasNoLaborables.get(fechaISO)}`)
+      .join(" · ");
+  }
+  return [
+    ...new Set(cerradas.map((s) => s.diasNoLaborables.get(fechaISO))),
+  ].join(" · ");
 }
 
 /**
@@ -131,12 +177,12 @@ export function agendaUnificada(
  * El paso puede diferir y no importa: como cada día pertenece a una sola sede,
  * las franjas de ese día se calculan con la agenda de ESA sede.
  */
-export function sedePorDiaDeLaSemana(
-  sedes: ReadonlyArray<EstablecimientoSalidaDto>,
-): Map<number, EstablecimientoSalidaDto> | null {
+export function sedePorDiaDeLaSemana<T extends EstablecimientoSalidaDto>(
+  sedes: ReadonlyArray<T>,
+): Map<number, T> | null {
   if (sedes.length === 0) return null;
 
-  const [primera, ...resto] = sedes as EstablecimientoSalidaDto[];
+  const [primera, ...resto] = sedes;
   const mismoHorarioYDuracion = resto.every(
     (s) =>
       s.atencionHoraDesde === primera!.atencionHoraDesde &&
@@ -145,7 +191,7 @@ export function sedePorDiaDeLaSemana(
   );
   if (!mismoHorarioYDuracion) return null;
 
-  const porDia = new Map<number, EstablecimientoSalidaDto>();
+  const porDia = new Map<number, T>();
   for (const sede of sedes) {
     // Sin días declarados atiende todos: se pisa con cualquier otra.
     if (sede.diasAtencion.length === 0) return null;

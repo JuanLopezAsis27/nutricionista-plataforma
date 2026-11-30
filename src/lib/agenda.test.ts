@@ -1,20 +1,21 @@
 import { describe, it, expect } from "vitest";
 import {
   franjasDelDia,
-  type AgendaVigente,
+  type AgendaConCierres,
   esDiaDeAtencion,
   proximoDiaDeAtencion,
   diaSemanaISO,
 } from "./agenda";
 
 /** Agenda base de una sede: lunes a viernes, 09:00–11:00, paso de 30 min. */
-function agenda(cambios: Partial<AgendaVigente> = {}): AgendaVigente {
+function agenda(cambios: Partial<AgendaConCierres> = {}): AgendaConCierres {
   return {
     turnoDuracionMinutos: 30,
     turnoPasoMinutos: 30,
     atencionHoraDesde: "09:00",
     atencionHoraHasta: "11:00",
     diasAtencion: [1, 2, 3, 4, 5],
+    diasNoLaborables: new Map(),
     ...cambios,
   };
 }
@@ -50,6 +51,37 @@ describe("agenda", () => {
   it("salta al próximo día de atención", () => {
     expect(proximoDiaDeAtencion(agenda(), SABADO)).toBe("2026-07-06"); // lunes
     expect(proximoDiaDeAtencion(agenda(), MIERCOLES)).toBe(MIERCOLES);
+  });
+
+  it("un día no laborable cierra aunque la agenda lo atienda", () => {
+    const feriado = new Map([[MIERCOLES, "Feriado"]]);
+    expect(
+      esDiaDeAtencion(agenda({ diasNoLaborables: feriado }), MIERCOLES),
+    ).toBe(false);
+    // También si la sede no restringe días de la semana.
+    expect(
+      esDiaDeAtencion(
+        agenda({ diasAtencion: [], diasNoLaborables: feriado }),
+        MIERCOLES,
+      ),
+    ).toBe(false);
+    // El día siguiente es un día común.
+    expect(
+      esDiaDeAtencion(agenda({ diasNoLaborables: feriado }), "2026-07-02"),
+    ).toBe(true);
+  });
+
+  it("saltea unas vacaciones de un mes entero al buscar el próximo día", () => {
+    // Julio completo, del miércoles 1 al viernes 31.
+    const vacaciones = new Map(
+      Array.from({ length: 31 }, (_, i) => [
+        `2026-07-${String(i + 1).padStart(2, "0")}`,
+        "Vacaciones",
+      ]),
+    );
+    expect(
+      proximoDiaDeAtencion(agenda({ diasNoLaborables: vacaciones }), MIERCOLES),
+    ).toBe("2026-08-03"); // lunes
   });
 
   it("apaga la franja que no termina antes de cerrar", () => {
