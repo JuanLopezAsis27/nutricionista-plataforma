@@ -164,6 +164,26 @@ del de borrar, en un celular directamente no se veía.
 El mismo botón, en una comida YA guardada, sigue siendo chico: ahí sí es un
 retoque y convive con el de borrar (`BotonFotoComida`, prop `grande`).
 
+La foto, en cambio, **no** va con los botones. Fue una miniatura de 36 px al
+lado del de borrar (40 px en la ficha del profesional) y no se distinguía qué
+había en el plato. Hoy va **debajo del texto de la comida, en 4:3 y hasta
+320 px de ancho** (`max-w-xs`), igual en la hoja del día del paciente y en el
+diario que lee el profesional (`DiarioPacienteVista`): las dos miran la misma
+foto y no tiene por qué verse distinta. La vista previa de la foto recién
+elegida en el formulario de carga también creció (112 px).
+
+Ninguna foto se muestra a medio llegar. `FotoConVisor` —el mismo que usan la
+receta, las fotos de progreso y los archivos de la ficha— dibuja un
+**espectro del tamaño que va a ocupar** y la imagen entra con un fundido recién
+con el `load`. Para eso el tamaño que pasa quien lo usa (`className`) va en la
+CAJA y la imagen la llena (`absolute inset-0`): la caja reserva el lugar antes
+de saber cuánto mide la foto, y no se mueve nada cuando llega. Una foto de
+celular pesa lo que sacó la cámara y antes se dibujaba de a franjas,
+empujando lo de abajo. Si no carga queda un ícono de imagen rota en vez del
+espectro eterno. En el diálogo ampliado, que no tiene tamaño de antemano, el
+espectro es 4:3 hasta que llega; casi siempre ya está en caché por la
+miniatura.
+
 ## La curva de peso muestra una fuente por vez
 
 `SeccionTracking` es la misma pieza en el portal y en la ficha del profesional,
