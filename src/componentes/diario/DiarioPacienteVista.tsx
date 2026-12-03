@@ -93,23 +93,27 @@ export function DiarioPacienteVista({ pacienteId }: { pacienteId: string }) {
                 <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-muted-foreground">
                   <UtensilsCrossed className="h-3.5 w-3.5" /> Comidas
                 </p>
-                <ul className="space-y-1.5">
+                <ul className="space-y-3">
                   {dia.comidas.map((comida) => (
-                    <li key={comida.id} className="flex items-center gap-2">
-                      {comida.fotoArchivoId && (
-                        <FotoConVisor
-                          archivoId={comida.fotoArchivoId}
-                          alt={`Foto de ${comida.franja.toLowerCase()}`}
-                          className="h-10 w-10 shrink-0"
-                        />
-                      )}
-                      <span>
+                    <li key={comida.id} className="space-y-1.5">
+                      <p>
                         <span className="text-muted-foreground">
                           {comida.franja}
                           {comida.hora ? ` ${comida.hora}` : ""}:
                         </span>{" "}
                         {comida.descripcion}
-                      </span>
+                      </p>
+                      {/* Mismo tamaño que en el diario del paciente: la foto
+                          es lo que se comió, y en 40 px no se distinguía. */}
+                      {comida.fotoArchivoId && (
+                        <div className="max-w-xs">
+                          <FotoConVisor
+                            archivoId={comida.fotoArchivoId}
+                            alt={`Foto de ${comida.franja.toLowerCase()}`}
+                            className="aspect-[4/3] w-full"
+                          />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
