@@ -41,21 +41,39 @@ export function FotoConVisor({
   const [abierta, setAbierta] = useState(false);
   const url = `/api/archivos/${archivoId}/ver`;
 
+  const caja = cn("relative block overflow-hidden rounded-md", className);
+  // La `key` reinicia la espera si la misma miniatura pasa a otra foto.
+  const capas = <CapasMiniatura key={url} url={url} alt={alt} />;
+  const abrir = (): void => setAbierta(true);
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAbierta(true)}
-        aria-label={`Ver ${alt} en grande`}
-        className={cn(
-          "block",
-          children && "flex min-w-0 flex-1 items-center gap-3 text-left",
-        )}
-      >
-        {/* La `key` reinicia la espera si la misma miniatura pasa a otra foto. */}
-        <Miniatura key={url} url={url} alt={alt} className={className} />
-        {children}
-      </button>
+      {/*
+        Sin `children`, el BOTÓN es la caja. Un <button> no se estira aunque
+        sea `block`: toma el ancho de su contenido, y acá el contenido es
+        absoluto y no aporta ninguno. Con la caja en un <span> adentro, un
+        `w-full` medía el 100 % de cero y la foto no se veía.
+      */}
+      {children ? (
+        <button
+          type="button"
+          onClick={abrir}
+          aria-label={`Ver ${alt} en grande`}
+          className="flex min-w-0 flex-1 items-center gap-3 text-left"
+        >
+          <span className={caja}>{capas}</span>
+          {children}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={abrir}
+          aria-label={`Ver ${alt} en grande`}
+          className={caja}
+        >
+          {capas}
+        </button>
+      )}
 
       <Dialog open={abierta} onOpenChange={setAbierta}>
         <DialogContent className="flex max-w-3xl items-center justify-center border-none bg-transparent p-0 shadow-none">
@@ -96,25 +114,16 @@ function useCargaImagen(): {
 }
 
 /**
- * La caja tiene el tamaño que le da quien la usa y la imagen la llena
- * (`absolute inset-0`): por eso el espectro ocupa exactamente el lugar de la
- * foto y no se mueve nada cuando llega.
+ * Lo que va DENTRO de la caja de la miniatura, todo `absolute inset-0`: la
+ * caja tiene el tamaño que le da quien la usa y esto la llena. Por eso el
+ * espectro ocupa exactamente el lugar de la foto y no se mueve nada cuando
+ * llega.
  */
-function Miniatura({
-  url,
-  alt,
-  className,
-}: {
-  url: string;
-  alt: string;
-  className?: string;
-}) {
+function CapasMiniatura({ url, alt }: { url: string; alt: string }) {
   const { estado, propsImagen } = useCargaImagen();
 
   return (
-    <span
-      className={cn("relative block overflow-hidden rounded-md", className)}
-    >
+    <>
       {estado === "cargando" && (
         <span aria-hidden className="absolute inset-0 animate-pulse bg-muted" />
       )}
@@ -133,7 +142,7 @@ function Miniatura({
           estado === "lista" ? "opacity-100" : "opacity-0",
         )}
       />
-    </span>
+    </>
   );
 }
 
