@@ -177,7 +177,11 @@ receta, las fotos de progreso y los archivos de la ficha— dibuja un
 **espectro del tamaño que va a ocupar** y la imagen entra con un fundido recién
 con el `load`. Para eso el tamaño que pasa quien lo usa (`className`) va en la
 CAJA y la imagen la llena (`absolute inset-0`): la caja reserva el lugar antes
-de saber cuánto mide la foto, y no se mueve nada cuando llega. Una foto de
+de saber cuánto mide la foto, y no se mueve nada cuando llega. Sin `children`
+la caja es el **propio botón**, no un `<span>` adentro: un `<button>` no se
+estira aunque sea `block` (toma el ancho de su contenido), y con la imagen
+absoluta ese contenido no mide nada. Con la caja adentro, un `w-full` era el
+100 % de cero y las fotos del diario y las de progreso desaparecieron. Una foto de
 celular pesa lo que sacó la cámara y antes se dibujaba de a franjas,
 empujando lo de abajo. Si no carga queda un ícono de imagen rota en vez del
 espectro eterno. En el diálogo ampliado, que no tiene tamaño de antemano, el
