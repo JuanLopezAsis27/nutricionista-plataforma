@@ -167,10 +167,11 @@ retoque y convive con el de borrar (`BotonFotoComida`, prop `grande`).
 La foto, en cambio, **no** va con los botones. Fue una miniatura de 36 px al
 lado del de borrar (40 px en la ficha del profesional) y no se distinguía qué
 había en el plato. Hoy va **debajo del texto de la comida, en 4:3 y hasta
-320 px de ancho** (`max-w-xs`), igual en la hoja del día del paciente y en el
+208 px de ancho** (`max-w-52`), igual en la hoja del día del paciente y en el
 diario que lee el profesional (`DiarioPacienteVista`): las dos miran la misma
-foto y no tiene por qué verse distinta. La vista previa de la foto recién
-elegida en el formulario de carga también creció (112 px).
+foto y no tiene por qué verse distinta. Llegó a ser de 320 px (`max-w-xs`), y
+se achicó un tercio porque ocupaba demasiado; la vista previa del formulario
+de carga, que pasó por 112 px, volvió a 80 px.
 
 Ninguna foto se muestra a medio llegar. `FotoConVisor` —el mismo que usan la
 receta, las fotos de progreso y los archivos de la ficha— dibuja un
