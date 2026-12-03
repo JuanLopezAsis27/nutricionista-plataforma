@@ -434,7 +434,7 @@ export function HojaDia({ fechaISO }: { fechaISO: string }) {
                   que se comió, no un ícono más. El ancho lo limita el
                   envoltorio para que tocar al costado no la abra. */}
               {comida.fotoArchivoId && (
-                <div className="mt-2 max-w-xs">
+                <div className="mt-2 max-w-52">
                   <FotoConVisor
                     archivoId={comida.fotoArchivoId}
                     alt={`Foto de ${comida.franja.toLowerCase()}`}
@@ -662,7 +662,7 @@ function BotonFotoComida({
           <FotoConVisor
             archivoId={archivo.id}
             alt="Foto de la comida"
-            className={grande ? "h-28 w-28" : "h-11 w-11"}
+            className={grande ? "h-20 w-20" : "h-11 w-11"}
           />
           {ocupado && (
             <span className="absolute inset-0 flex items-center justify-center rounded-md bg-background/70">

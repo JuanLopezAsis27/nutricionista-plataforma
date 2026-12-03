@@ -106,7 +106,7 @@ export function DiarioPacienteVista({ pacienteId }: { pacienteId: string }) {
                       {/* Mismo tamaño que en el diario del paciente: la foto
                           es lo que se comió, y en 40 px no se distinguía. */}
                       {comida.fotoArchivoId && (
-                        <div className="max-w-xs">
+                        <div className="max-w-52">
                           <FotoConVisor
                             archivoId={comida.fotoArchivoId}
                             alt={`Foto de ${comida.franja.toLowerCase()}`}
